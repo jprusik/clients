@@ -3,7 +3,10 @@ import { mock } from "jest-mock-extended";
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 
-import { filterInlineMenuCiphersByEnteredValue } from "./inline-menu-filter-utils";
+import {
+  filterInlineMenuCiphersByEnteredValue,
+  partitionInlineMenuCiphersByEnteredValue,
+} from "./inline-menu-filter-utils";
 
 describe("filterInlineMenuCiphersByEnteredValue", () => {
   const createEntry = (
@@ -93,5 +96,66 @@ describe("filterInlineMenuCiphersByEnteredValue", () => {
     expect(
       filterInlineMenuCiphersByEnteredValue([dotlessEntry, janeWork], "IVAN@", "en"),
     ).toStrictEqual([]);
+  });
+});
+
+describe("partitionInlineMenuCiphersByEnteredValue", () => {
+  const createEntry = (
+    id: string,
+    name: string | undefined,
+    username: string | undefined,
+  ): [string, CipherView] => [
+    id,
+    mock<CipherView>({ name, type: CipherType.Login, login: { username } }),
+  ];
+
+  const janeWork = createEntry("cipher-0", "Work account", "jane.doe@example.com");
+  const johnPersonal = createEntry("cipher-1", "Personal", "john.doe@example.com");
+  const jamieNoUsername = createEntry("cipher-2", "Jamie shared", undefined);
+  const janetHome = createEntry("cipher-3", "Home", "janet@example.com");
+  const entries = [janeWork, johnPersonal, jamieNoUsername, janetHome];
+
+  it("splits the entries by whether they match, each group keeping its existing order", () => {
+    expect(partitionInlineMenuCiphersByEnteredValue(entries, "jan", "en")).toStrictEqual({
+      matchingEntries: [janeWork, janetHome],
+      nonMatchingEntries: [johnPersonal, jamieNoUsername],
+    });
+  });
+
+  it("matches entries by name", () => {
+    expect(partitionInlineMenuCiphersByEnteredValue(entries, "home", "en")).toStrictEqual({
+      matchingEntries: [janetHome],
+      nonMatchingEntries: [janeWork, johnPersonal, jamieNoUsername],
+    });
+  });
+
+  it("places every entry in the non-matching group when nothing matches", () => {
+    expect(partitionInlineMenuCiphersByEnteredValue(entries, "zed", "en")).toStrictEqual({
+      matchingEntries: [],
+      nonMatchingEntries: entries,
+    });
+  });
+
+  it.each(["jan", "home", "zed"])(
+    "places every entry in exactly one group (%s)",
+    (enteredValue) => {
+      const { matchingEntries, nonMatchingEntries } = partitionInlineMenuCiphersByEnteredValue(
+        entries,
+        enteredValue,
+        "en",
+      )!;
+      const groupedEntries = [...matchingEntries, ...nonMatchingEntries];
+
+      expect(groupedEntries).toHaveLength(entries.length);
+      expect(new Set(groupedEntries)).toStrictEqual(new Set(entries));
+    },
+  );
+
+  it("returns undefined when the entered value has fewer than the minimum characters", () => {
+    expect(partitionInlineMenuCiphersByEnteredValue(entries, "ja", "en")).toBeUndefined();
+  });
+
+  it("returns undefined when there are fewer entries than the minimum", () => {
+    expect(partitionInlineMenuCiphersByEnteredValue([janeWork], "jane", "en")).toBeUndefined();
   });
 });

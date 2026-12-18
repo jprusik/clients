@@ -620,3 +620,20 @@ body * {
     transition: none !important;
   }
 }
+
+/*
+ * Ciphers that do not match the value entered in the focused field. The name uses the muted
+ * text color, which meets the same contrast requirements as the subtitle, and the decorative
+ * icon is dimmed.
+ */
+.inline-menu-list-actions-item.inline-menu-list-actions-item--deemphasized {
+  .cipher-icon {
+    opacity: 0.6;
+  }
+
+  .cipher-name {
+    @include themify($themes) {
+      color: themed("mutedTextColor");
+    }
+  }
+}

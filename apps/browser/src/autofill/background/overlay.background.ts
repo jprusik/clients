@@ -99,7 +99,10 @@ import {
   specialCharacterToKeyMap,
 } from "../utils";
 import { trackGeneratedCredential } from "../utils/credential-history-utils";
-import { filterInlineMenuCiphersByEnteredValue } from "../utils/inline-menu-filter-utils";
+import {
+  filterInlineMenuCiphersByEnteredValue,
+  partitionInlineMenuCiphersByEnteredValue,
+} from "../utils/inline-menu-filter-utils";
 import { getSubFrameUrlVariations } from "../utils/url-variations";
 
 import {
@@ -651,9 +654,8 @@ export class OverlayBackground implements OverlayBackgroundInterface {
     ]);
     const iconsServerUrl: string | null = env.getIconsUrl() ?? null;
     const unfilteredInlineMenuCiphersArray = Array.from(this.inlineMenuCiphers);
-    const inlineMenuCiphersArray = await this.filterInlineMenuCiphersByFieldValue(
-      unfilteredInlineMenuCiphersArray,
-    );
+    const { inlineMenuCiphersArray, nonMatchingInlineMenuCipherIds } =
+      await this.prioritizeInlineMenuCiphersByFieldValue(unfilteredInlineMenuCiphersArray);
     let inlineMenuCipherData: InlineMenuCipherData[];
     this.showPasskeysLabelsWithinInlineMenu = false;
 
@@ -669,6 +671,12 @@ export class OverlayBackground implements OverlayBackgroundInterface {
         showFavicons,
         iconsServerUrl,
       );
+    }
+
+    for (const cipherData of inlineMenuCipherData) {
+      if (nonMatchingInlineMenuCipherIds.has(cipherData.id)) {
+        cipherData.deemphasized = true;
+      }
     }
 
     // While filtered, counts the ciphers the list can show before filtering, since a filtered
@@ -692,14 +700,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
   ): Promise<[string, CipherView][]> {
     this.inlineMenuFilterIsActive = false;
 
-    if (
-      !this.focusedFieldValue.trim() ||
-      !inlineMenuCiphersArray.length ||
-      this.showAllInlineMenuItems ||
-      this.focusedFieldData?.inlineMenuFillType !== CipherType.Login ||
-      this.shouldShowInlineMenuAccountCreation() ||
-      !(await this.getFilterInlineMenuSettingValue())
-    ) {
+    if (!(await this.focusedFieldValueAppliesToInlineMenuCiphers(inlineMenuCiphersArray))) {
       return inlineMenuCiphersArray;
     }
 
@@ -717,6 +718,73 @@ export class OverlayBackground implements OverlayBackgroundInterface {
 
     this.inlineMenuFilterIsActive = true;
     return filteredCiphersArray;
+  }
+
+  /**
+   * Reorders the page-matched ciphers so those matching the value entered in the focused
+   * username/email field come first, when the entered value applies to the focused field.
+   * Never adds or removes ciphers, so the inline menu list keeps the same size whatever the
+   * entered value is, and page script cannot infer matches by measuring the inline menu.
+   *
+   * @param inlineMenuCiphersArray - The page-matched inline menu ciphers
+   * @returns The reordered ciphers, and the inline menu cipher ids of those that do not match
+   * the entered value (empty when the entered value does not apply).
+   */
+  private async prioritizeInlineMenuCiphersByFieldValue(
+    inlineMenuCiphersArray: [string, CipherView][],
+  ): Promise<{
+    inlineMenuCiphersArray: [string, CipherView][];
+    nonMatchingInlineMenuCipherIds: Set<string>;
+  }> {
+    this.inlineMenuFilterIsActive = false;
+    const unprioritizedCiphers = {
+      inlineMenuCiphersArray,
+      nonMatchingInlineMenuCipherIds: new Set<string>(),
+    };
+
+    if (!(await this.focusedFieldValueAppliesToInlineMenuCiphers(inlineMenuCiphersArray))) {
+      return unprioritizedCiphers;
+    }
+
+    // Reorders only the ciphers the list can show, so the minimum cipher count applies to the
+    // ciphers the user sees. The others are left out of the list when it is built either way.
+    const partitionedCiphers = partitionInlineMenuCiphersByEnteredValue(
+      this.getCiphersThatCanBeShownInInlineMenu(inlineMenuCiphersArray),
+      this.focusedFieldValue,
+      this.i18nService.translationLocale,
+    );
+
+    if (!partitionedCiphers) {
+      return unprioritizedCiphers;
+    }
+
+    const { matchingEntries, nonMatchingEntries } = partitionedCiphers;
+    return {
+      inlineMenuCiphersArray: [...matchingEntries, ...nonMatchingEntries],
+      nonMatchingInlineMenuCipherIds: new Set(
+        nonMatchingEntries.map(([inlineMenuCipherId]) => inlineMenuCipherId),
+      ),
+    };
+  }
+
+  /**
+   * Identifies whether the value entered in the focused field applies to the inline menu
+   * ciphers: there is a value, the field is a login field that is not for account creation,
+   * the user has not chosen to show all items, and the user has enabled the setting.
+   *
+   * @param inlineMenuCiphersArray - The page-matched inline menu ciphers
+   */
+  private async focusedFieldValueAppliesToInlineMenuCiphers(
+    inlineMenuCiphersArray: [string, CipherView][],
+  ): Promise<boolean> {
+    return (
+      !!this.focusedFieldValue.trim() &&
+      inlineMenuCiphersArray.length > 0 &&
+      !this.showAllInlineMenuItems &&
+      this.focusedFieldData?.inlineMenuFillType === CipherType.Login &&
+      !this.shouldShowInlineMenuAccountCreation() &&
+      (await this.getFilterInlineMenuSettingValue())
+    );
   }
 
   /**

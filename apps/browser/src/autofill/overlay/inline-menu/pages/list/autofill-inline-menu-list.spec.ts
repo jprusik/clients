@@ -2192,6 +2192,32 @@ describe("AutofillInlineMenuList", () => {
     });
   });
 
+  describe("de-emphasized ciphers", () => {
+    it("marks the list item of a de-emphasized cipher", async () => {
+      postWindowMessage(
+        createInitAutofillInlineMenuListMessageMock({
+          authStatus: AuthenticationStatus.Unlocked,
+          ciphers: [
+            createAutofillOverlayCipherDataMock(1),
+            createAutofillOverlayCipherDataMock(2, { deemphasized: true }),
+          ],
+          portKey,
+        }),
+      );
+      await flushPromises();
+
+      const listItems = autofillInlineMenuList["inlineMenuListContainer"].querySelectorAll(
+        ".inline-menu-list-actions-item",
+      );
+
+      expect(
+        Array.from(listItems).map((listItem) =>
+          listItem.classList.contains("inline-menu-list-actions-item--deemphasized"),
+        ),
+      ).toStrictEqual([false, true]);
+    });
+  });
+
   describe("handleResizeObserver", () => {
     beforeEach(() => {
       postWindowMessage(createInitAutofillInlineMenuListMessageMock({ portKey }));

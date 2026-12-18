@@ -195,6 +195,11 @@ export type InlineMenuCipherData = {
   reprompt: CipherRepromptType;
   favorite: boolean;
   icon: CipherIconDetails;
+  /**
+   * Whether the cipher is shown with less emphasis, because it does not match the value
+   * entered in the focused field while matching ciphers are prioritized.
+   */
+  deemphasized?: boolean;
   accountCreationFieldType?: string;
   login?: {
     totp?: string;

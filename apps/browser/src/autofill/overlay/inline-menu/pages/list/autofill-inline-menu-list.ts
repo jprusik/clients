@@ -1271,6 +1271,9 @@ export class AutofillInlineMenuList extends AutofillInlineMenuPageElement {
     const inlineMenuListActionsItem = globalThis.document.createElement("li");
     inlineMenuListActionsItem.setAttribute("role", "listitem");
     inlineMenuListActionsItem.classList.add("inline-menu-list-actions-item");
+    if (cipher.deemphasized) {
+      inlineMenuListActionsItem.classList.add("inline-menu-list-actions-item--deemphasized");
+    }
     inlineMenuListActionsItem.appendChild(cipherContainerElement);
 
     if (this.showPasskeysLabels && cipher.login?.passkey) {

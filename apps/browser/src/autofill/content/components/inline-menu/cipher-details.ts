@@ -15,7 +15,9 @@ export type CipherDetailsProps = {
 export function CipherDetails({ cipher, theme }: CipherDetailsProps) {
   const passkey = cipher.login?.passkey;
   const name = html`
-    <span title=${cipher.name} class=${primaryTextStyles(theme)}>${cipher.name}</span>
+    <span title=${cipher.name} class=${primaryTextStyles(theme, !!cipher.deemphasized)}
+      >${cipher.name}</span
+    >
   `;
 
   if (passkey) {
@@ -64,15 +66,19 @@ export function CipherDetails({ cipher, theme }: CipherDetailsProps) {
   `;
 }
 
-const primaryTextStyles = (theme: Theme) => css`
+/**
+ * A de-emphasized name uses the muted text color, which meets the same contrast requirements
+ * as the secondary text, and the regular font weight.
+ */
+const primaryTextStyles = (theme: Theme, deemphasized: boolean) => css`
   ${typography.body2}
 
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: ${themes[theme].text.main};
-  font-weight: 500;
+  color: ${deemphasized ? themes[theme].text.muted : themes[theme].text.main};
+  font-weight: ${deemphasized ? 400 : 500};
 `;
 
 const secondaryTextStyles = (theme: Theme) => css`

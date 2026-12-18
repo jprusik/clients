@@ -57,3 +57,44 @@ export function filterInlineMenuCiphersByEnteredValue(
     ([, cipher]) => valueMatches(cipher.login?.username) || valueMatches(cipher.name),
   );
 }
+
+/**
+ * Inline menu cipher entries split by whether they match a value the user entered.
+ */
+export type InlineMenuCipherEntriesByEnteredValueMatch = {
+  matchingEntries: [string, CipherView][];
+  nonMatchingEntries: [string, CipherView][];
+};
+
+/**
+ * Splits inline menu cipher entries by whether they match a value the user entered. Entries
+ * match as they do in {@link filterInlineMenuCiphersByEnteredValue}. Each group keeps the
+ * entries' existing relative order, and together the groups hold every entry exactly once.
+ *
+ * @param inlineMenuCipherEntries - The page-matched inline menu cipher entries, keyed by inline menu cipher id.
+ * @param enteredValue - The value entered in the focused field.
+ * @param locale - The locale used to lowercase the entered and cipher values.
+ * @returns The split entries, or `undefined` when the entered value does not apply, under the
+ * same conditions as {@link filterInlineMenuCiphersByEnteredValue}.
+ */
+export function partitionInlineMenuCiphersByEnteredValue(
+  inlineMenuCipherEntries: [string, CipherView][],
+  enteredValue: string,
+  locale?: string,
+): InlineMenuCipherEntriesByEnteredValueMatch | undefined {
+  const matchingEntries = filterInlineMenuCiphersByEnteredValue(
+    inlineMenuCipherEntries,
+    enteredValue,
+    locale,
+  );
+  if (!matchingEntries) {
+    return undefined;
+  }
+
+  const matchingEntriesSet = new Set(matchingEntries);
+  const nonMatchingEntries = inlineMenuCipherEntries.filter(
+    (entry) => !matchingEntriesSet.has(entry),
+  );
+
+  return { matchingEntries, nonMatchingEntries };
+}

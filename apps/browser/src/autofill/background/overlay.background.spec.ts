@@ -1249,7 +1249,7 @@ describe("OverlayBackground", () => {
       });
     });
 
-    describe("filtering the inline menu ciphers by the focused field value", () => {
+    describe("prioritizing the inline menu ciphers by the focused field value", () => {
       const getFilteredIds = async () =>
         (await overlayBackground["getInlineMenuCipherData"]()).map(({ id }) => id);
 
@@ -1272,11 +1272,14 @@ describe("OverlayBackground", () => {
         expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(false);
       });
 
-      it("shows only ciphers whose username starts with the trimmed, case-insensitive value", async () => {
-        overlayBackground["focusedFieldValue"] = "  USERNAME-1 ";
+      it("moves ciphers whose username starts with the trimmed, case-insensitive value to the top", async () => {
+        overlayBackground["focusedFieldValue"] = "  USERNAME-3 ";
 
-        expect(await getFilteredIds()).toStrictEqual(["inline-menu-cipher-0"]);
-        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(true);
+        expect(await getFilteredIds()).toStrictEqual([
+          "inline-menu-cipher-1",
+          "inline-menu-cipher-0",
+        ]);
+        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(false);
       });
 
       it("lowercases with the translation locale", async () => {
@@ -1287,17 +1290,23 @@ describe("OverlayBackground", () => {
 
         try {
           // Turkish lowercases "I" to the dotless "\u0131", which a locale-unaware lowercase would not match.
-          expect(await getFilteredIds()).toStrictEqual(["inline-menu-cipher-1"]);
+          expect(await getFilteredIds()).toStrictEqual([
+            "inline-menu-cipher-1",
+            "inline-menu-cipher-0",
+          ]);
         } finally {
           loginCipher2.login.username = originalUsername;
         }
       });
 
-      it("shows ciphers whose name starts with the value", async () => {
+      it("moves ciphers whose name starts with the value to the top", async () => {
         overlayBackground["focusedFieldValue"] = "NAME-3";
 
-        expect(await getFilteredIds()).toStrictEqual(["inline-menu-cipher-1"]);
-        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(true);
+        expect(await getFilteredIds()).toStrictEqual([
+          "inline-menu-cipher-1",
+          "inline-menu-cipher-0",
+        ]);
+        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(false);
       });
 
       it("shows ciphers matched by username and ciphers matched by name together", async () => {
@@ -1315,13 +1324,45 @@ describe("OverlayBackground", () => {
         }
       });
 
-      it("does not match usernames or names that only contain the value", async () => {
-        overlayBackground["focusedFieldValue"] = "ame-1";
+      it("keeps the existing order when no username or name starts with the value", async () => {
+        overlayBackground["focusedFieldValue"] = "ame-3";
 
-        expect(await getFilteredIds()).toStrictEqual([]);
-        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(true);
+        expect(await getFilteredIds()).toStrictEqual([
+          "inline-menu-cipher-0",
+          "inline-menu-cipher-1",
+        ]);
+        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(false);
         expect(overlayBackground["currentInlineMenuCiphersCount"]).toBe(2);
       });
+
+      it("de-emphasizes the ciphers that do not match the value", async () => {
+        overlayBackground["focusedFieldValue"] = "username-3";
+
+        const cipherData = await overlayBackground["getInlineMenuCipherData"]();
+
+        expect(cipherData.map(({ id, deemphasized }) => [id, deemphasized])).toStrictEqual([
+          ["inline-menu-cipher-1", undefined],
+          ["inline-menu-cipher-0", true],
+        ]);
+      });
+
+      it("de-emphasizes no ciphers when the value does not apply", async () => {
+        overlayBackground["focusedFieldValue"] = "us";
+
+        const cipherData = await overlayBackground["getInlineMenuCipherData"]();
+
+        expect(cipherData.some(({ deemphasized }) => deemphasized)).toBe(false);
+      });
+
+      it.each(["username-1", "username-3", "zzz"])(
+        "keeps every cipher in the list whatever the entered value (%s)",
+        async (focusedFieldValue) => {
+          overlayBackground["focusedFieldValue"] = focusedFieldValue;
+
+          expect(await getFilteredIds()).toHaveLength(2);
+          expect(overlayBackground["currentInlineMenuCiphersCount"]).toBe(2);
+        },
+      );
 
       it("shows every cipher when the setting is disabled", async () => {
         autofillSettingsService.filterInlineMenuByFieldValue$ = of(false);

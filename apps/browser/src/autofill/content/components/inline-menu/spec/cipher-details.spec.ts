@@ -83,4 +83,25 @@ describe("CipherDetails", () => {
       expect(values[PASSKEY_SECOND_LINE_SLOT]).toBe(nothing);
     });
   });
+
+  describe("de-emphasized ciphers", () => {
+    const NAME_SLOT = 0;
+    const NAME_CLASS_SLOT = 1;
+    const getNameClass = (cipher: (typeof mockLoginCiphers)[number]) =>
+      litValues(litValues(CipherDetails({ theme: ThemeTypes.Light, cipher }))[NAME_SLOT])[
+        NAME_CLASS_SLOT
+      ];
+
+    it("styles the name of a de-emphasized cipher differently", () => {
+      expect(getNameClass({ ...mockLoginCiphers[0], deemphasized: true })).not.toBe(
+        getNameClass(mockLoginCiphers[0]),
+      );
+    });
+
+    it("styles the name of a cipher that is not de-emphasized as usual", () => {
+      expect(getNameClass({ ...mockLoginCiphers[0], deemphasized: false })).toBe(
+        getNameClass(mockLoginCiphers[0]),
+      );
+    });
+  });
 });

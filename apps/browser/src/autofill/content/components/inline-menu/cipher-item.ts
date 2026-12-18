@@ -87,7 +87,7 @@ export function InlineMenuCipherItem({
           type="button"
           data-fill-cipher
           tabindex="-1"
-          class=${fillCipherButtonStyles}
+          class=${fillCipherButtonStyles(!!cipher.deemphasized)}
           title=${fillLabel}
           aria-label=${fillLabel}
           aria-description=${fillDescription ?? nothing}
@@ -283,7 +283,11 @@ const cipherItemContentStyles = (theme: Theme) => css`
   }
 `;
 
-const fillCipherButtonStyles = css`
+/**
+ * A de-emphasized cipher dims its icon, which is decorative, so the cipher text keeps its
+ * contrast.
+ */
+const fillCipherButtonStyles = (deemphasized: boolean) => css`
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -303,6 +307,8 @@ const fillCipherButtonStyles = css`
     min-width: 0;
     line-height: normal;
   }
+
+  ${deemphasized ? "> :first-child { opacity: 0.6; }" : ""}
 `;
 
 const viewCipherButtonStyles = (theme: Theme) => css`
