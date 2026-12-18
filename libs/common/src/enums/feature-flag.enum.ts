@@ -133,11 +133,11 @@ export const DefaultFeatureFlagValue = {
 
   /* Autofill */
   [FeatureFlag.FillAssistDefaultOn]: FALSE,
-  [FeatureFlag.FillAssistRuleFallback]: FALSE,
+  [FeatureFlag.FillAssistRuleFallback]: true,
   [FeatureFlag.DefaultPasswordManagerPrompt]: FALSE,
-  [FeatureFlag.LitInlineMenuComponents]: FALSE,
-  [FeatureFlag.EnableInlineMenuFiltering]: FALSE,
-  [FeatureFlag.EnableBasicAuthResponse]: FALSE,
+  [FeatureFlag.LitInlineMenuComponents]: true,
+  [FeatureFlag.EnableInlineMenuFiltering]: true,
+  [FeatureFlag.EnableBasicAuthResponse]: true,
 
   /* Desktop Native */
   [FeatureFlag.WindowsDesktopAutotype]: FALSE,

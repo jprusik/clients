@@ -57,3 +57,37 @@ export function filterInlineMenuCiphersByEnteredValue(
     ([, cipher]) => valueMatches(cipher.login?.username) || valueMatches(cipher.name),
   );
 }
+
+/**
+ * Reorders inline menu cipher entries so those matching a value the user entered come first.
+ * Entries match as they do in {@link filterInlineMenuCiphersByEnteredValue}. Matching and
+ * non-matching entries each keep their existing relative order. Never adds or removes entries,
+ * so the inline menu list keeps the same size whatever the entered value is.
+ *
+ * @param inlineMenuCipherEntries - The page-matched inline menu cipher entries, keyed by inline menu cipher id.
+ * @param enteredValue - The value entered in the focused field.
+ * @param locale - The locale used to lowercase the entered and cipher values.
+ * @returns The reordered entries, or `undefined` when the entered value does not apply, under
+ * the same conditions as {@link filterInlineMenuCiphersByEnteredValue}.
+ */
+export function prioritizeInlineMenuCiphersByEnteredValue(
+  inlineMenuCipherEntries: [string, CipherView][],
+  enteredValue: string,
+  locale?: string,
+): [string, CipherView][] | undefined {
+  const matchingEntries = filterInlineMenuCiphersByEnteredValue(
+    inlineMenuCipherEntries,
+    enteredValue,
+    locale,
+  );
+  if (!matchingEntries) {
+    return undefined;
+  }
+
+  const matchingEntriesSet = new Set(matchingEntries);
+  const nonMatchingEntries = inlineMenuCipherEntries.filter(
+    (entry) => !matchingEntriesSet.has(entry),
+  );
+
+  return [...matchingEntries, ...nonMatchingEntries];
+}

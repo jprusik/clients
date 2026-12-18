@@ -3,7 +3,10 @@ import { mock } from "jest-mock-extended";
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 
-import { filterInlineMenuCiphersByEnteredValue } from "./inline-menu-filter-utils";
+import {
+  filterInlineMenuCiphersByEnteredValue,
+  prioritizeInlineMenuCiphersByEnteredValue,
+} from "./inline-menu-filter-utils";
 
 describe("filterInlineMenuCiphersByEnteredValue", () => {
   const createEntry = (
@@ -93,5 +96,63 @@ describe("filterInlineMenuCiphersByEnteredValue", () => {
     expect(
       filterInlineMenuCiphersByEnteredValue([dotlessEntry, janeWork], "IVAN@", "en"),
     ).toStrictEqual([]);
+  });
+});
+
+describe("prioritizeInlineMenuCiphersByEnteredValue", () => {
+  const createEntry = (
+    id: string,
+    name: string | undefined,
+    username: string | undefined,
+  ): [string, CipherView] => [
+    id,
+    mock<CipherView>({ name, type: CipherType.Login, login: { username } }),
+  ];
+
+  const janeWork = createEntry("cipher-0", "Work account", "jane.doe@example.com");
+  const johnPersonal = createEntry("cipher-1", "Personal", "john.doe@example.com");
+  const jamieNoUsername = createEntry("cipher-2", "Jamie shared", undefined);
+  const janetHome = createEntry("cipher-3", "Home", "janet@example.com");
+  const entries = [janeWork, johnPersonal, jamieNoUsername, janetHome];
+
+  it("moves the matching entries to the top, each group keeping its existing order", () => {
+    expect(prioritizeInlineMenuCiphersByEnteredValue(entries, "jan", "en")).toStrictEqual([
+      janeWork,
+      janetHome,
+      johnPersonal,
+      jamieNoUsername,
+    ]);
+  });
+
+  it("moves entries matched by name to the top", () => {
+    expect(prioritizeInlineMenuCiphersByEnteredValue(entries, "home", "en")).toStrictEqual([
+      janetHome,
+      janeWork,
+      johnPersonal,
+      jamieNoUsername,
+    ]);
+  });
+
+  it("keeps the existing order when nothing matches", () => {
+    expect(prioritizeInlineMenuCiphersByEnteredValue(entries, "zed", "en")).toStrictEqual(entries);
+  });
+
+  it.each(["jan", "home", "zed"])("never adds or removes entries (%s)", (enteredValue) => {
+    const prioritizedEntries = prioritizeInlineMenuCiphersByEnteredValue(
+      entries,
+      enteredValue,
+      "en",
+    );
+
+    expect(prioritizedEntries).toHaveLength(entries.length);
+    expect(new Set(prioritizedEntries)).toStrictEqual(new Set(entries));
+  });
+
+  it("returns undefined when the entered value has fewer than the minimum characters", () => {
+    expect(prioritizeInlineMenuCiphersByEnteredValue(entries, "ja", "en")).toBeUndefined();
+  });
+
+  it("returns undefined when there are fewer entries than the minimum", () => {
+    expect(prioritizeInlineMenuCiphersByEnteredValue([janeWork], "jane", "en")).toBeUndefined();
   });
 });
